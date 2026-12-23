@@ -113,6 +113,46 @@ const cases = [
     text: /Successfully removed 1 track/,
   },
   {
+    name: 'saveOrRemoveShows',
+    args: { showIds: ['show1', 'show2'], action: 'save' },
+    http: [
+      {
+        url: 'me/library?uris=spotify%3Ashow%3Ashow1%2Cspotify%3Ashow%3Ashow2',
+        method: 'PUT',
+      },
+    ],
+    text: /Successfully followed 2 shows/,
+  },
+  {
+    name: 'saveOrRemoveShows',
+    args: { showIds: ['show1'], action: 'remove' },
+    http: [{ url: 'me/library?uris=spotify%3Ashow%3Ashow1', method: 'DELETE' }],
+    text: /Successfully unfollowed 1 show$/,
+  },
+  {
+    name: 'getSavedShows',
+    http: [
+      {
+        url: 'me/shows?limit=50&offset=0',
+        response: {
+          total: 1,
+          items: [
+            {
+              added_at: '2026-12-15T00:00:00Z',
+              show: {
+                id: 'show1',
+                name: 'Acquired',
+                publisher: 'Ben Gilbert and David Rosenthal',
+                total_episodes: 219,
+              },
+            },
+          ],
+        },
+      },
+    ],
+    text: /"Acquired" by Ben Gilbert.*ID: show1/,
+  },
+  {
     name: 'getTopTracks',
     http: [
       {
@@ -326,6 +366,35 @@ const cases = [
     text: /Successfully removed/,
   },
   {
+    name: 'replacePlaylistItems',
+    args: {
+      playlistId: 'playlist1',
+      trackIds: ['track1', 'spotify:track:track2'],
+    },
+    http: [
+      {
+        url: 'playlists/playlist1/items',
+        method: 'PUT',
+        body: { uris: ['spotify:track:track1', 'spotify:track:track2'] },
+        response: { snapshot_id: 'snapshot2' },
+      },
+    ],
+    text: /Successfully replaced playlist contents with 2 tracks \(snapshot: snapshot2\)/,
+  },
+  {
+    name: 'replacePlaylistItems',
+    args: { playlistId: 'playlist1', trackIds: [] },
+    http: [
+      {
+        url: 'playlists/playlist1/items',
+        method: 'PUT',
+        body: { uris: [] },
+        response: { snapshot_id: 'snapshot3' },
+      },
+    ],
+    text: /Successfully replaced playlist contents with 0 tracks/,
+  },
+  {
     name: 'reorderPlaylistItems',
     args: { playlistId: 'playlist1', rangeStart: 2, insertBefore: 0 },
     http: [
@@ -342,6 +411,68 @@ const cases = [
     args: { playlistId: 'playlist1' },
     http: [{ url: 'playlists/playlist1/followers', method: 'DELETE' }],
     text: /Successfully unfollowed/,
+  },
+  {
+    name: 'saveTracksToLibrary',
+    args: { trackIds: ['track1', 'track2'] },
+    http: [
+      {
+        url: 'me/library?uris=spotify%3Atrack%3Atrack1%2Cspotify%3Atrack%3Atrack2',
+        method: 'PUT',
+      },
+    ],
+    text: /Successfully saved 2 tracks/,
+  },
+  {
+    name: 'checkUsersSavedTracks',
+    args: { trackIds: ['track1', 'track2'] },
+    http: [
+      {
+        url: 'me/library/contains?uris=spotify%3Atrack%3Atrack1%2Cspotify%3Atrack%3Atrack2',
+        response: [true, false],
+      },
+    ],
+    text: /track1: Saved[\s\S]*track2: Not saved/,
+  },
+  {
+    name: 'setShuffle',
+    args: { state: true, deviceId: 'device1' },
+    http: [
+      {
+        url: 'me/player/shuffle?state=true&device_id=device1',
+        method: 'PUT',
+      },
+    ],
+    text: /Shuffle.*on/i,
+  },
+  {
+    name: 'setRepeat',
+    args: { state: 'track' },
+    http: [{ url: 'me/player/repeat?state=track', method: 'PUT' }],
+    text: /Repeat.*track/i,
+  },
+  {
+    name: 'transferPlayback',
+    args: { deviceId: 'device1', play: true },
+    http: [
+      {
+        url: 'me/player',
+        method: 'PUT',
+        body: { device_ids: ['device1'], play: true },
+      },
+    ],
+    text: /Transferred playback to device1/,
+  },
+  {
+    name: 'seekToPosition',
+    args: { positionMs: 90000, deviceId: 'device1' },
+    http: [
+      {
+        url: 'me/player/seek?position_ms=90000&device_id=device1',
+        method: 'PUT',
+      },
+    ],
+    text: /1:30/,
   },
 ];
 
@@ -719,4 +850,135 @@ test('playlist IDs that could alter the API path are rejected before any request
       }));
     assert.equal(result.isError, true, playlistId);
   }
+});
+
+test('replacePlaylistItems rejects more than 100 tracks before any request', async (t) => {
+  mockConfig(t);
+  mockHttp(t, []);
+  const client = await connect(t, { pin: '2026-07-28' });
+  const trackIds = Array.from({ length: 101 }, (_, i) => `track${i}`);
+  const result = await client
+    .callTool({
+      name: 'replacePlaylistItems',
+      arguments: { playlistId: 'playlist1', trackIds },
+    })
+    .catch((error) => ({ isError: true, content: [{ text: String(error) }] }));
+  assert.equal(result.isError, true);
+  assert.doesNotMatch(result.content[0].text, /not found/);
+});
+for (const [name, args, url, method] of [
+  [
+    'saveTracksToLibrary',
+    { trackIds: ['track1'] },
+    'me/library?uris=spotify%3Atrack%3Atrack1',
+    'PUT',
+  ],
+  [
+    'checkUsersSavedTracks',
+    { trackIds: ['track1'] },
+    'me/library/contains?uris=spotify%3Atrack%3Atrack1',
+    'GET',
+  ],
+  ['setShuffle', { state: false }, 'me/player/shuffle?state=false', 'PUT'],
+  ['setRepeat', { state: 'off' }, 'me/player/repeat?state=off', 'PUT'],
+  ['transferPlayback', { deviceId: 'device1' }, 'me/player', 'PUT'],
+  ['seekToPosition', { positionMs: 0 }, 'me/player/seek?position_ms=0', 'PUT'],
+]) {
+  test(`${name} reports Spotify failures as MCP tool errors`, async (t) => {
+    mockConfig(t);
+    mockHttp(t, [
+      {
+        url,
+        method,
+        status: 404,
+        response: { error: { message: 'NO_ACTIVE_DEVICE' } },
+      },
+    ]);
+    const client = await connect(t, { pin: '2026-07-28' });
+    const result = await client.callTool({ name, arguments: args });
+    assert.equal(result.isError, true, JSON.stringify(result));
+    assert.match(result.content[0].text, /404|NO_ACTIVE_DEVICE/);
+  });
+}
+
+test('track lines carry the ISRC after the ID, and omit it when Spotify gives none', async (t) => {
+  const isrcTrack = { ...track, external_ids: { isrc: 'GB45A1901419' } };
+  mockConfig(t);
+  mockHttp(t, [
+    {
+      url: 'search?q=test&type=track&limit=2&offset=3',
+      response: { tracks: { items: [isrcTrack] } },
+    },
+    {
+      url: 'me/player',
+      response: { item: isrcTrack, is_playing: true, progress_ms: 0 },
+    },
+    {
+      url: 'playlists/playlist1/items?limit=2&offset=1&additional_types=track%2Cepisode',
+      response: { total: 3, items: [{ item: isrcTrack }] },
+    },
+    {
+      url: 'me/player/recently-played?limit=50',
+      response: {
+        items: [{ track: isrcTrack, played_at: '2026-12-19T12:00:00Z' }],
+      },
+    },
+    {
+      url: 'me/tracks?limit=50&offset=0',
+      response: {
+        items: [{ track: isrcTrack, added_at: '2026-12-19T12:00:00Z' }],
+      },
+    },
+    {
+      url: 'me/player/queue',
+      response: { currently_playing: isrcTrack, queue: [isrcTrack] },
+    },
+    {
+      url: 'me/top/tracks?time_range=medium_term&limit=20',
+      response: { items: [isrcTrack] },
+    },
+    {
+      url: 'me/top/tracks?time_range=medium_term&limit=20',
+      response: { items: [track] },
+    },
+  ]);
+  const client = await connect(t);
+  const call = async (name, args = {}) =>
+    resultText(await client.callTool({ name, arguments: args }));
+  const line = /- ID: track1 - ISRC: GB45A1901419/;
+
+  assert.match(
+    await call('searchSpotify', {
+      query: 'test',
+      type: 'track',
+      limit: 2,
+      offset: 3,
+    }),
+    line,
+  );
+  assert.match(
+    await call('getNowPlaying'),
+    /\*\*ID\*\*: track1\n\*\*ISRC\*\*: GB45A1901419\n/,
+  );
+  assert.match(
+    await call('getPlaylistTracks', {
+      playlistId: 'playlist1',
+      limit: 2,
+      offset: 1,
+    }),
+    line,
+  );
+  assert.match(
+    await call('getRecentlyPlayed'),
+    /- ID: track1 - ISRC: GB45A1901419 - Played at:/,
+  );
+  assert.match(
+    await call('getUsersSavedTracks'),
+    /- ID: track1 - ISRC: GB45A1901419 - Added:/,
+  );
+  const queue = await call('getQueue');
+  assert.match(queue, /Currently Playing: .* - ISRC: GB45A1901419/);
+  assert.match(queue, line);
+  assert.match(await call('getTopTracks'), line);
+  assert.doesNotMatch(await call('getTopTracks'), /ISRC/);
 });
