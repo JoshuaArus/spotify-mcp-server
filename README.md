@@ -126,6 +126,23 @@ Built by Marcel Marais · [Differentiated](https://differentiated.io) · [Linked
     - **Example**: `getFollowedArtists({ limit: 50 })`
 
 
+10. **saveTracksToLibrary**
+
+   - **Description**: Save one or more tracks to the user's "Liked Songs" library (max 40 per request)
+   - **Parameters**:
+     - `trackIds` (array): Array of Spotify track IDs to save (1-40)
+   - **Returns**: Success confirmation message
+   - **Example**: `saveTracksToLibrary({ trackIds: ["4iV5W9uYEdYUVa79Axb7Rh"] })`
+
+11. **checkUsersSavedTracks**
+
+   - **Description**: Check whether tracks are saved in the user's "Liked Songs" library (max 40 per request)
+   - **Parameters**:
+     - `trackIds` (array): Array of Spotify track IDs to check (1-40)
+   - **Returns**: Per track "Saved" / "Not saved"
+   - **Example**: `checkUsersSavedTracks({ trackIds: ["4iV5W9uYEdYUVa79Axb7Rh", "1301WleyT98MSxVHPZCA6M"] })`
+
+
 ### Play / Create Operations
 
 1. **playMusic**
@@ -227,6 +244,39 @@ Built by Marcel Marais · [Differentiated](https://differentiated.io) · [Linked
    - **Example**: `adjustVolume({ adjustment: -20 })` (decrease by 20%)
 
 
+11. **setShuffle**
+
+   - **Description**: Turn shuffle on or off (requires Spotify Premium; Smart Shuffle is not available via the Web API)
+   - **Parameters**:
+     - `state` (boolean): true to enable, false to disable
+     - `deviceId` (string, optional): ID of the target device
+   - **Example**: `setShuffle({ state: true })`
+
+12. **setRepeat**
+
+   - **Description**: Set the repeat mode (requires Spotify Premium)
+   - **Parameters**:
+     - `state` (string): `off`, `context` (playlist/album) or `track`
+     - `deviceId` (string, optional): ID of the target device
+   - **Example**: `setRepeat({ state: "context" })`
+
+13. **transferPlayback**
+
+   - **Description**: Transfer playback to another device (requires Spotify Premium)
+   - **Parameters**:
+     - `deviceId` (string): ID of the device to transfer playback to (from `getAvailableDevices`)
+     - `play` (boolean, optional): true to start playing on the new device
+   - **Example**: `transferPlayback({ deviceId: "abc123", play: true })`
+
+14. **seekToPosition**
+
+   - **Description**: Seek to a position in the currently playing track (requires Spotify Premium)
+   - **Parameters**:
+     - `positionMs` (number): Position in milliseconds
+     - `deviceId` (string, optional): ID of the target device
+   - **Example**: `seekToPosition({ positionMs: 90000 })`
+
+
 ### Album Operations
 
 1. **getAlbums**
@@ -296,7 +346,16 @@ Built by Marcel Marais · [Differentiated](https://differentiated.io) · [Linked
    - **Returns**: Success confirmation with the number of tracks removed
    - **Example**: `removeTracksFromPlaylist({ playlistId: "3cEYpjA9oz9GiPac4AsH4n", trackIds: ["4iV5W9uYEdYUVa79Axb7Rh"] })`
 
-4. **reorderPlaylistItems**
+4. **replacePlaylistItems**
+
+   - **Description**: Replace all items in a playlist with the given tracks (max 100), keeping the same playlist ID, followers and share link
+   - **Parameters**:
+     - `playlistId` (string): The Spotify ID of the playlist
+     - `trackIds` (array): Spotify track IDs or URIs in the desired order (max 100; an empty array clears the playlist)
+   - **Returns**: Success confirmation with the new track count and the playlist's new snapshot ID
+   - **Example**: `replacePlaylistItems({ playlistId: "3cEYpjA9oz9GiPac4AsH4n", trackIds: ["4iV5W9uYEdYUVa79Axb7Rh", "1301WleyT98MSxVHPZCA6M"] })`
+
+5. **reorderPlaylistItems**
 
    - **Description**: Reorder a range of tracks within a Spotify playlist by moving them to a new position
    - **Parameters**:
@@ -307,6 +366,26 @@ Built by Marcel Marais · [Differentiated](https://differentiated.io) · [Linked
      - `snapshotId` (string, optional): The playlist snapshot ID to target a specific version
    - **Returns**: Success confirmation with the move details
    - **Example**: `reorderPlaylistItems({ playlistId: "3cEYpjA9oz9GiPac4AsH4n", rangeStart: 2, insertBefore: 0 })`
+
+### Podcast Show Operations
+
+1. **saveOrRemoveShows**
+
+   - **Description**: Follow (save) or unfollow (remove) podcast shows in the user's library. Use `searchSpotify` with type `show` to find show IDs.
+   - **Parameters**:
+     - `showIds` (array): Array of Spotify show IDs (max 40)
+     - `action` (string): Action to perform: "save" or "remove"
+   - **Returns**: Success status with the number of shows followed or unfollowed
+   - **Example**: `saveOrRemoveShows(["2MAi0BvDc6GTFvKFPXnkCL"], "save")`
+
+2. **getSavedShows**
+
+   - **Description**: List the podcast shows the user follows
+   - **Parameters**:
+     - `limit` (number, optional): Maximum number of shows to return (1-50, default 50)
+     - `offset` (number, optional): Index of the first show to return (default 0)
+   - **Returns**: Numbered list of followed shows with name, publisher, episode count, and ID
+   - **Example**: `getSavedShows(20, 0)`
 
 ## Setup
 
@@ -627,6 +706,6 @@ Licensed under the [MIT License](LICENSE).
 ### More tools by me
 
 - **[Stream](https://differentiated.io/stream)**: Daily notes for engineers, with your commits, pull requests, and agents in one place. Free for Mac.
-- **[Timeline](https://timeline.differentiated.io)**: Your location history for Claude, ChatGPT, and Cursor. Free for iPhone.
+- **[Timeline](https://timeline.place)**: Your location history for Claude, ChatGPT, and Cursor. Free for iPhone.
 
 Find all my tools and writing on AI engineering at **[Differentiated](https://differentiated.io/tools)**.
